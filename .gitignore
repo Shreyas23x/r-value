@@ -31,3 +31,7 @@ paper/*.bbl
 paper/*.blg
 paper/eq/
 paper/*.pdf
+
+# Manuscript drafts — kept local, not published
+paper/
+~$*
