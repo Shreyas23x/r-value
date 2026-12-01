@@ -29,3 +29,5 @@ paper/*.log
 paper/*.out
 paper/*.bbl
 paper/*.blg
+paper/eq/
+paper/*.pdf
