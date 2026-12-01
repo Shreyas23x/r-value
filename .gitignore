@@ -35,3 +35,10 @@ paper/*.pdf
 # Manuscript drafts — kept local, not published
 paper/
 ~$*
+
+# Full-paper analysis scripts and artifacts — kept local
+paper_analysis.py
+paper_figures.py
+output/figure2_spectral.png
+output/figure3_cost_exponent.png
+output/paper_analysis.json
