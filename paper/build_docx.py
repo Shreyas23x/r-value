@@ -114,9 +114,32 @@ def no_borders(table):
     pr.append(borders)
 
 
-def equation(doc, tex, number, name, width=None, fontsize=15):
-    """Equation in its own borderless 1x2 table, number right-aligned."""
-    png = render_eq(tex, name, fontsize)
+EQ_UNICODE = {
+    1: 'z(x_i )=(x_i-μ_Q (x))/(σ_Q (x)),    μ_Q (x)=1/|Q| ∑_(j∈Q)▒x_j',
+    2: 'B_i="PTS"_i+0.7"REB"_i+1.4"AST"_i+2.2"STL"_i+2.0"BLK"_i-1.4"TOV"_i',
+    3: 'z_i^"box" =1/2 z((36B_i)/m_i )+1/2 z(B_i )',
+    4: 'z_i^"eff" =z[("TS"_i-¯"TS" )⋅"USG"_i ],    λ_i=m_i/(m_i+500)',
+    5: 'z_i^"off" =z[(0.6(Ô_i-¯Ô )+0.4(O_i-¯O ))λ_i ],  z_i^"def" =z[(0.6(¯D̂-D̂_i )+0.4(¯D-D_i ))λ_i ]',
+    6: '"CPI"_i=∑_(k=1)^5▒w_k z_i^((k) ),    "PS"_i=100Φ("CPI"_i )',
+    7: '"WPS"_i="PS"_i (0.55+0.45A_i ),    A_i=√((min(m_i,2200))/2200)',
+    8: 'T(P)=∑_(k≥1)▒r_k ⋅min(ω,max(0,P-τ-(k-1)ω) )',
+    9: '"TE"=P+T(P),   κ="TE"/P≥1,   "CI"_i="clip"((κs_i)/(¯"TE" ),0.002,0.40)',
+    10: 'R_i=100/¯ρ ⋅"WPS"_i ((¯"CI" )/("CI"_i ))^α,    ¯ρ=1/n ∑_j▒"WPS"_j ((¯"CI" )/("CI"_j ))^α',
+    11: 'J(w)=1/(2|S|) ∑_s▒"recall@15"_s (w)+1/(2|S|) ∑_s▒ρ_s ("perf"(w),"wins")',
+    12: '"TITLE"=z("perf")+a z("TOP2")+b z("ROT8")',
+}
+
+EQUATIONS = {}   # marker -> UnicodeMath, filled as the document is built
+
+
+def equation(doc, umath, number, name, width=None, fontsize=15):
+    """Equation in its own borderless 1x2 table, number right-aligned.
+
+    A plain-text marker is written now; build_native_equations() later opens
+    the file in Word and converts each marker into a real OMML equation.
+    """
+    marker = f"@@EQ{number}@@"
+    EQUATIONS[marker] = umath
     t = doc.add_table(rows=1, cols=2)
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     no_borders(t)
@@ -124,10 +147,7 @@ def equation(doc, tex, number, name, width=None, fontsize=15):
     t.columns[1].width = Inches(0.5)
     c = t.cell(0, 0).paragraphs[0]
     c.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    from PIL import Image
-    w_px, h_px = Image.open(png).size
-    w_in = min(5.3, w_px / 400 * 0.72)
-    c.add_run().add_picture(png, width=Inches(w_in))
+    style_run(c.add_run(marker), 11)
     c.paragraph_format.space_after = Pt(3)
     c.paragraph_format.space_before = Pt(3)
     n = t.cell(0, 1).paragraphs[0]
@@ -297,17 +317,13 @@ rich(doc, [(
     "on the qualified pool Q = {i : mᵢ ≥ 500} and then applied to all "
     "players, so the reference point is an average rotation player rather than "
     "an average of everyone who appeared.", 0, 0)])
-equation(doc, r"z(x_i)=\frac{x_i-\mu_Q(x)}{\sigma_Q(x)},\qquad "
-              r"\mu_Q(x)=\frac{1}{|Q|}\sum_{j\in Q}x_j", 1, "eq1")
+equation(doc, EQ_UNICODE[1], 1, "eq1")
 rich(doc, [(
     "Box production is a weighted event count, entered as an equal blend of "
     "rate and volume so that neither efficient low-minute players nor "
     "inefficient high-minute players dominate:", 0, 0)])
-equation(doc, r"B_i=\mathrm{PTS}_i+0.7\,\mathrm{REB}_i+1.4\,\mathrm{AST}_i"
-              r"+2.2\,\mathrm{STL}_i+2.0\,\mathrm{BLK}_i-1.4\,\mathrm{TOV}_i",
-         2, "eq2")
-equation(doc, r"z^{\mathrm{box}}_i=\tfrac{1}{2}z\!\left(\tfrac{36B_i}{m_i}"
-              r"\right)+\tfrac{1}{2}z\!\left(B_i\right)", 3, "eq3")
+equation(doc, EQ_UNICODE[2], 2, "eq2")
+equation(doc, EQ_UNICODE[3], 3, "eq3")
 rich(doc, [(
     "Scoring efficiency is true shooting relative to the minutes-weighted "
     "league mean, scaled by usage so efficiency is rewarded in proportion to "
@@ -317,14 +333,8 @@ rich(doc, [(
     "constant of 500 minutes sets λ = 0.5 at the qualification threshold "
     "and roughly 0.8 for a full-season starter. Player Impact Estimate enters "
     "directly as the fifth pillar.", 0, 0)])
-equation(doc, r"z^{\mathrm{eff}}_i=z\!\left[\left(\mathrm{TS}_i-"
-              r"\overline{\mathrm{TS}}\right)\cdot\mathrm{USG}_i\right],"
-              r"\qquad \lambda_i=\frac{m_i}{m_i+500}", 4, "eq4")
-equation(doc, r"z^{\mathrm{off}}_i=z\!\left[\left(0.6(\hat{O}_i-"
-              r"\overline{\hat{O}})+0.4(O_i-\overline{O})\right)\lambda_i"
-              r"\right],\quad z^{\mathrm{def}}_i=z\!\left[\left(0.6("
-              r"\overline{\hat{D}}-\hat{D}_i)+0.4(\overline{D}-D_i)\right)"
-              r"\lambda_i\right]", 5, "eq5", fontsize=13)
+equation(doc, EQ_UNICODE[4], 4, "eq4")
+equation(doc, EQ_UNICODE[5], 5, "eq5")
 rich(doc, [(
     "The pillars combine linearly on the simplex. Because the composite index "
     "CPI is a weighted sum of standardised variables it is approximately "
@@ -337,18 +347,15 @@ rich(doc, [(
     "team aggregates of Section 7. Production is finally discounted for games "
     "missed through an availability factor concave in minutes, with a floor so "
     "an injured star is dampened rather than erased.", 0, 0)])
-equation(doc, r"\mathrm{CPI}_i=\sum_{k=1}^{5}w_k z^{(k)}_i,\qquad "
-              r"\mathrm{PS}_i=100\,\Phi(\mathrm{CPI}_i)", 6, "eq6")
-equation(doc, r"\mathrm{WPS}_i=\mathrm{PS}_i\left(0.55+0.45A_i\right),"
-              r"\qquad A_i=\sqrt{\frac{\min(m_i,2200)}{2200}}", 7, "eq7")
+equation(doc, EQ_UNICODE[6], 6, "eq6")
+equation(doc, EQ_UNICODE[7], 7, "eq7")
 
 subsection(doc, "3.2 The cost model")
 rich(doc, [(
     "Let P be a team's payroll, τ the season's tax threshold, ω the "
     "bracket width and (r₁, r₂, …) the marginal rates. The tax "
     "is a piecewise-linear convex function of payroll:", 0, 0)])
-equation(doc, r"T(P)=\sum_{k\geq 1}r_k\cdot\min\!\left(\omega,\;\max\!\left("
-              r"0,\;P-\tau-(k-1)\omega\right)\right)", 8, "eq8")
+equation(doc, EQ_UNICODE[8], 8, "eq8")
 rich(doc, [(
     "Under the 2017 CBA (through 2022–23) ω = $5M with r = (1.50, "
     "1.75, 2.50, 3.25) and a flat +1.00 repeater surcharge on each rate. Under "
@@ -360,10 +367,7 @@ rich(doc, [(
     "expenditure, the implied multiplier κ, and each player's cost index "
     "follow; the index is clipped to a bounded interval to prevent degenerate "
     "ratios.", 0, 0)])
-equation(doc, r"\mathrm{TE}=P+T(P),\quad \kappa=\frac{\mathrm{TE}}{P}\geq 1,"
-              r"\quad \mathrm{CI}_i=\mathrm{clip}\!\left(\frac{\kappa s_i}"
-              r"{\overline{\mathrm{TE}}},\,0.002,\,0.40\right)", 9, "eq9",
-         fontsize=14)
+equation(doc, EQ_UNICODE[9], 9, "eq9")
 
 subsection(doc, "3.3 R-Value")
 rich(doc, [(
@@ -372,11 +376,7 @@ rich(doc, [(
     "It is therefore an index, unbounded above and bounded below by zero. The "
     "team analogue divides minute-weighted production by total expenditure "
     "directly, again normalised to a league mean of 100.", 0, 0)])
-equation(doc, r"\mathrm{R}_i=\frac{100}{\bar{\rho}}\cdot\mathrm{WPS}_i\left("
-              r"\frac{\overline{\mathrm{CI}}}{\mathrm{CI}_i}\right)^{\alpha},"
-              r"\qquad \bar{\rho}=\frac{1}{n}\sum_j \mathrm{WPS}_j\left("
-              r"\frac{\overline{\mathrm{CI}}}{\mathrm{CI}_j}\right)^{\alpha}",
-         10, "eq10", fontsize=14)
+equation(doc, EQ_UNICODE[10], 10, "eq10")
 
 subsection(doc, "3.4 Choice of the cost exponent")
 rich(doc, [(
@@ -432,9 +432,7 @@ rich(doc, [(
     "fifteen All-NBA selections appearing in the top fifteen eligible players "
     "by WPS; and the Spearman correlation between minutes-weighted team "
     "performance and regular-season wins.", 0, 0)])
-equation(doc, r"J(w)=\frac{1}{2|\mathcal{S}|}\sum_{s}\mathrm{recall@15}_s(w)"
-              r"+\frac{1}{2|\mathcal{S}|}\sum_{s}\rho_s\!\left(\mathrm{perf}"
-              r"(w),\,\mathrm{wins}\right)", 11, "eq11")
+equation(doc, EQ_UNICODE[11], 11, "eq11")
 rich(doc, [(
     "J is optimised by grid search over the simplex. A two-stage search (coarse "
     "sweep at 0.10, local refinement at 0.05) returns w = (0.25, 0.15, 0.15, "
@@ -606,8 +604,7 @@ rich(doc, [(
     "terms, where TOP2 is the mean WPS of a team's two best players and ROT8 "
     "the minutes-weighted WPS of its eight most-played — the de facto "
     "rotation to which playoff basketball compresses.", 0, 0)])
-equation(doc, r"\mathrm{TITLE}=z(\mathrm{perf})+a\,z(\mathrm{TOP2})"
-              r"+b\,z(\mathrm{ROT8})", 12, "eq12")
+equation(doc, EQ_UNICODE[12], 12, "eq12")
 rich(doc, [(
     "Fitting (a, b) to minimise the champions' mean rank yields a = 0.2, "
     "b = 1.8: rotation quality is weighted roughly nine times star "
@@ -709,3 +706,38 @@ rich(doc, [(
 
 doc.save("R-Value_SSAC_full_paper.docx")
 print("saved paper/R-Value_SSAC_full_paper.docx")
+
+# ---------------------------------------------------- native Word equations
+def build_native_equations(path):
+    """Replace each @@EQn@@ marker with a real OMML equation via Word."""
+    import win32com.client as win32
+    word = win32.Dispatch("Word.Application")
+    word.Visible = False
+    doc = word.Documents.Open(os.path.abspath(path))
+    made = 0
+    try:
+        for marker, umath in EQUATIONS.items():
+            rng = doc.Content
+            f = rng.Find
+            f.ClearFormatting()
+            f.Text = marker
+            f.Forward = True
+            f.Wrap = 0           # wdFindStop
+            f.MatchCase = True
+            if f.Execute():
+                rng.Text = umath
+                doc.OMaths.Add(rng)
+                doc.OMaths(doc.OMaths.Count).BuildUp()
+                made += 1
+            else:
+                print(f"  WARNING: marker {marker} not found")
+        doc.Save()
+    finally:
+        doc.Close(False)
+        word.Quit()
+    print(f"converted {made}/{len(EQUATIONS)} equations to native OMML")
+
+
+if __name__ == "__main__":
+    build_native_equations("R-Value_SSAC_full_paper.docx")
+
