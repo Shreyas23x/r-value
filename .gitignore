@@ -22,3 +22,10 @@ output/*.synctex.gz
 .claude/
 graphify-out/
 last30days-skill/
+
+# LaTeX build intermediates
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg

@@ -55,6 +55,19 @@ def luxury_tax(payroll: float, season: str, team: str) -> float:
 
 # ---------------- performance ----------------
 
+def groupby_apply(gb, func):
+    """groupby.apply across the pandas 2.1/2.2 `include_groups` change.
+
+    2.2 deprecated operating on the grouping columns and wants the keyword;
+    2.1 rejects it. The callables here only touch named value columns, so
+    either behaviour is equivalent.
+    """
+    try:
+        return gb.apply(func, include_groups=False)
+    except TypeError:
+        return gb.apply(func)
+
+
 def _z(series: pd.Series, calib_mask: pd.Series) -> pd.Series:
     mu = series[calib_mask].mean()
     sd = series[calib_mask].std(ddof=0)
@@ -199,9 +212,9 @@ def compute_rvalue(perf_sal: pd.DataFrame, team_costs: pd.DataFrame
     df["R_raw"] = df["WPS"] * (mean_ci / df["cost_index"]) ** config.COST_EXPONENT
     df["R_VALUE"] = 100.0 * df["R_raw"] / df["R_raw"].mean()
 
-    g = df.groupby("TEAM_ABBREVIATION").apply(
-        lambda t: (t["WPS"] * t["MIN"]).sum(), include_groups=False
-    ).rename("perf_minutes").reset_index()
+    g = groupby_apply(df.groupby("TEAM_ABBREVIATION"),
+                      lambda t: (t["WPS"] * t["MIN"]).sum()
+                      ).rename("perf_minutes").reset_index()
     teams = team_costs.merge(g, left_on="team", right_on="TEAM_ABBREVIATION", how="left")
     teams["TeamR_raw"] = teams["perf_minutes"] / teams["total_expenditure"]
     teams["TEAM_R_VALUE"] = 100.0 * teams["TeamR_raw"] / teams["TeamR_raw"].mean()
@@ -234,5 +247,4 @@ def team_performance(players: pd.DataFrame) -> pd.DataFrame:
         bench_w = (bench["WPS"] * bench["MIN"]).sum() / max(bench["MIN"].sum(), 1.0)
         return pd.Series({"TEAM_PERF": perf, "TOP2_WPS": top2,
                           "ROT8_WPS": rot8, "BENCH_WPS": bench_w})
-    return (players.groupby("TEAM_ABBREVIATION").apply(agg, include_groups=False)
-            .reset_index())
+    return groupby_apply(players.groupby("TEAM_ABBREVIATION"), agg).reset_index()

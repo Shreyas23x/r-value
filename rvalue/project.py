@@ -116,7 +116,7 @@ def project_teams(players: pd.DataFrame, star_lambda: float,
             "perf_minutes": (t["WPS_proj"] * t["MIN_proj"]).sum(),
             "n_players": len(t),
         })
-    teams = players.groupby("team").apply(agg, include_groups=False).reset_index()
+    teams = model.groupby_apply(players.groupby("team"), agg).reset_index()
     teams = teams.merge(payroll, on="team", how="left")
 
     z = lambda x: (x - x.mean()) / x.std(ddof=0)
